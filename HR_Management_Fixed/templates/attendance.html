@@ -1,0 +1,80 @@
+{% extends "layout.html" %}
+
+{% block title %}Attendance - HRMS{% endblock %}
+{% block header_title %}Regular Attendance{% endblock %}
+
+{% block content %}
+<div class="content-header" style="background: white; padding: 1.5rem; border-radius: 8px; border: 1px solid var(--panel-border); margin-bottom: 1.5rem; display: flex; justify-content: space-between; align-items: center;">
+    <div>
+        <h3 style="font-size: 1.1rem;">Today's Attendance</h3>
+        <p style="color: var(--text-secondary); font-size: 0.9rem;">{{ today }}</p>
+    </div>
+    <div style="display: flex; gap: 1rem;">
+        <button type="submit" form="bulkAttendanceForm" class="btn-primary">Submit Today's Attendance <i class="fa-solid fa-check"></i></button>
+        <button class="btn-secondary">Export Report</button>
+    </div>
+</div>
+
+    <form id="bulkAttendanceForm" method="POST" action="{{ url_for('attendance.mark') }}">
+    <table id="attendanceTable" class="custom-table">
+        <thead>
+            <tr>
+                <th>Employee Name</th>
+                <th>Department</th>
+                <th>Current Status</th>
+                <th>Mark Action</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for emp in employees %}
+            <tr>
+                <td>
+                    <div class="user-cell">
+                        <div class="avatar-small">{{ emp.name[0] | upper }}</div>
+                        <div class="user-cell-info">
+                            <span>{{ emp.name }}</span>
+                            <small>#{{ emp.id }}</small>
+                        </div>
+                    </div>
+                </td>
+                <td>{{ emp.department }}</td>
+                <td>
+                    {% if emp.today_status == 'Present' %}
+                        <span class="badge badge-active">Present</span>
+                    {% elif emp.today_status == 'Absent' %}
+                        <span class="badge" style="background: var(--danger-bg); color: var(--danger-text);">Absent</span>
+                    {% elif emp.today_status == 'Leave' %}
+                        <span class="badge" style="background: var(--warning-bg); color: var(--warning-text);">On Leave</span>
+                    {% else %}
+                        <span class="badge badge-dept">Unmarked</span>
+                    {% endif %}
+                </td>
+                <td>
+                    <select name="status_{{ emp.id }}" class="form-control" style="width: 120px; padding: 0.4rem; border: 1px solid var(--panel-border); border-radius: 4px; font-size: 0.85rem;">
+                        <option value="" disabled selected>Mark as...</option>
+                        <option value="Present" {% if emp.today_status == 'Present' %}selected{% endif %}>Present</option>
+                        <option value="Absent" {% if emp.today_status == 'Absent' %}selected{% endif %}>Absent</option>
+                        <option value="Leave" {% if emp.today_status == 'Leave' %}selected{% endif %}>Leave</option>
+                    </select>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    </form>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    $(document).ready(function() {
+        $('#attendanceTable').DataTable({
+            "pageLength": 10,
+            "dom": '<"top"f>rt<"bottom"p><"clear">',
+            "language": {
+                "search": "",
+                "searchPlaceholder": "Search..."
+            }
+        });
+    });
+</script>
+{% endblock %}

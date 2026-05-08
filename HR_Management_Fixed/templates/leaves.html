@@ -1,0 +1,142 @@
+{% extends "layout.html" %}
+{% block title %}Time Off - HRMS{% endblock %}
+{% block header_title %}Leave Management{% endblock %}
+
+{% block content %}
+<div class="content-header">
+    <div>
+        <h3 style="font-size: 1.5rem; font-weight: 700;">{% if session.get('role') == 'HR' %}Leave Administration{% else %}My Time Off{% endif %}</h3>
+        <p style="color: var(--text-secondary);">Review, approve, and track employee absence requests.</p>
+    </div>
+    <button class="btn-primary" onclick="document.getElementById('leaveModal').style.display='flex'" style="padding: 0.8rem 1.5rem; font-weight: 600;">
+        <i class="fa-solid fa-calendar-plus"></i> Request Time Off
+    </button>
+</div>
+
+<!-- Summary Stats -->
+<div class="dashboard-grid" style="margin-bottom: 2rem;">
+    <div class="stat-card glass-panel" style="border-left: 4px solid var(--accent-primary);">
+        <div class="stat-icon blue"><i class="fa-solid fa-calendar-check"></i></div>
+        <div class="stat-details">
+            <p>Total Requests</p>
+            <h3>{{ leaves | length }}</h3>
+        </div>
+    </div>
+    <div class="stat-card glass-panel" style="border-left: 4px solid #f59e0b;">
+        <div class="stat-icon orange"><i class="fa-solid fa-clock-rotate-left"></i></div>
+        <div class="stat-details">
+            <p>Pending Review</p>
+            {% set pending = leaves | selectattr('status', 'equalto', 'Pending') | list | length %}
+            <h3>{{ pending }}</h3>
+        </div>
+    </div>
+    <div class="stat-card glass-panel" style="border-left: 4px solid #10b981;">
+        <div class="stat-icon green"><i class="fa-solid fa-calendar-day"></i></div>
+        <div class="stat-details">
+            <p>Approved Leave</p>
+            {% set approved = leaves | selectattr('status', 'equalto', 'Approved') | list | length %}
+            <h3>{{ approved }}</h3>
+        </div>
+    </div>
+</div>
+
+<div class="table-container glass-panel" style="padding: 1rem;">
+    <table class="custom-table">
+        <thead>
+            <tr>
+                <th>Reference ID</th>
+                {% if session.get('role') == 'HR' %}
+                <th>Employee</th>
+                {% endif %}
+                <th>Leave Type</th>
+                <th>Duration</th>
+                <th>Status</th>
+                <th style="text-align: right;">Action</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for leaf in leaves %}
+            <tr>
+                <td style="font-family: monospace; font-weight: 600; color: var(--text-secondary);">LV-{{ leaf.id[:6] | upper }}</td>
+                {% if session.get('role') == 'HR' %}
+                <td>
+                    <div style="font-weight: 600;">{{ leaf.username }}</div>
+                    <div style="font-size: 0.7rem; color: var(--text-secondary);">ID: {{ leaf.user_id }}</div>
+                </td>
+                {% endif %}
+                <td>
+                    <span style="display: flex; align-items: center; gap: 0.5rem;">
+                        <i class="fa-solid {% if leaf.type == 'Sick Leave' %}fa-house-medical{% elif leaf.type == 'Vacation' %}fa-umbrella-beach{% else %}fa-user-clock{% endif %}" style="color: var(--accent-primary);"></i>
+                        {{ leaf.type }}
+                    </span>
+                </td>
+                <td>
+                    <div style="font-weight: 500;">{{ leaf.start_date }}</div>
+                    <div style="font-size: 0.75rem; color: var(--text-secondary);">to {{ leaf.end_date }}</div>
+                </td>
+                <td>
+                    <span class="badge {% if leaf.status == 'Pending' %}badge-warning{% elif leaf.status == 'Rejected' %}badge-danger{% else %}badge-active{% endif %}" style="padding: 0.4rem 0.8rem;">
+                        {{ leaf.status }}
+                    </span>
+                </td>
+                <td style="text-align: right;">
+                    {% if session.get('role') == 'HR' and leaf.status == 'Pending' %}
+                    <div style="display: flex; gap: 0.5rem; justify-content: flex-end;">
+                        <a href="{{ url_for('leaves.approve', leave_id=leaf.id) }}" class="icon-btn" title="Approve" style="background: #ecfdf5; color: #10b981;">
+                            <i class="fa-solid fa-check"></i>
+                        </a>
+                        <a href="{{ url_for('leaves.reject', leave_id=leaf.id) }}" class="icon-btn" title="Reject" style="background: #fef2f2; color: #ef4444;">
+                            <i class="fa-solid fa-xmark"></i>
+                        </a>
+                    </div>
+                    {% elif leaf.status != 'Pending' %}
+                    <span style="font-size: 0.75rem; color: var(--text-secondary); font-style: italic;">Processed</span>
+                    {% else %}
+                    <span style="font-size: 0.75rem; color: var(--text-secondary);">Under Review</span>
+                    {% endif %}
+                </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="6" style="text-align: center; padding: 3rem !important; color: var(--text-secondary);">No leave requests found.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<div id="leaveModal" class="modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.5); align-items:center; justify-content:center; z-index:1000; backdrop-filter: blur(4px);">
+    <div class="modal-content glass-panel" style="background:white; padding:2.5rem; border-radius:16px; width:450px; box-shadow: var(--shadow-lg);">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
+            <h3 style="margin:0;"><i class="fa-solid fa-calendar-day" style="color: var(--accent-primary);"></i> Request Time Off</h3>
+            <button class="icon-btn" onclick="document.getElementById('leaveModal').style.display='none'"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        
+        <form method="POST" action="{{ url_for('leaves.apply') }}">
+            <div class="form-group" style="margin-bottom: 1.5rem;">
+                <label style="display:block; margin-bottom:0.5rem; font-weight:600; font-size:0.9rem;">Leave Type</label>
+                <select name="type" class="form-control" style="width:100%; padding:0.8rem; border-radius:8px; border: 1px solid #e2e8f0;">
+                    <option>Sick Leave</option>
+                    <option>Vacation</option>
+                    <option>Personal Leave</option>
+                    <option>Maternity/Paternity</option>
+                    <option>Other</option>
+                </select>
+            </div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 2rem;">
+                <div class="form-group">
+                    <label style="display:block; margin-bottom:0.5rem; font-weight:600; font-size:0.9rem;">Start Date</label>
+                    <input type="date" name="start_date" class="form-control" style="width:100%; padding:0.8rem; border-radius:8px; border: 1px solid #e2e8f0;" required>
+                </div>
+                <div class="form-group">
+                    <label style="display:block; margin-bottom:0.5rem; font-weight:600; font-size:0.9rem;">End Date</label>
+                    <input type="date" name="end_date" class="form-control" style="width:100%; padding:0.8rem; border-radius:8px; border: 1px solid #e2e8f0;" required>
+                </div>
+            </div>
+            
+            <div style="display: flex; gap: 1rem;">
+                <button type="submit" class="btn-primary" style="flex:2;">Submit Application</button>
+                <button type="button" class="btn-secondary" style="flex:1;" onclick="document.getElementById('leaveModal').style.display='none'">Cancel</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

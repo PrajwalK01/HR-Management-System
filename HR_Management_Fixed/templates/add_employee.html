@@ -1,0 +1,103 @@
+{% extends "layout.html" %}
+
+{% block title %}Add Employee - HRMS{% endblock %}
+{% block header_title %}Add New Employee{% endblock %}
+
+{% block content %}
+<div class="form-container glass-panel">
+    <div class="form-header">
+        <h3>Employee Information & Account Access</h3>
+        <p>Fill in the details to add a new employee and generate their login credentials.</p>
+    </div>
+    
+    <form method="POST" action="{{ url_for('employees.add') }}" class="app-form">
+        <h4 style="margin-bottom: 1rem; color: var(--accent-primary);"><i class="fa-solid fa-user-tie"></i> Personal & Job Details</h4>
+        <div class="form-grid" style="margin-bottom: 2rem;">
+            <div class="form-group">
+                <label for="name">Full Name</label>
+                <input type="text" id="name" name="name" required placeholder="John Doe">
+            </div>
+            
+            <div class="form-group">
+                <label for="email">Email Address</label>
+                <input type="email" id="email" name="email" required placeholder="john.doe@company.com">
+            </div>
+            
+            <div class="form-group">
+                <label for="phone">Phone Number</label>
+                <input type="text" id="phone" name="phone" placeholder="+1 234 567 8900">
+            </div>
+            
+            <div class="form-group">
+                <label for="department">Department</label>
+                <select id="department" name="department" required>
+                    <option value="" disabled selected>Select Department</option>
+                    <option value="IT">IT</option>
+                    <option value="HR">Human Resources</option>
+                    <option value="Finance">Finance</option>
+                    <option value="Marketing">Marketing</option>
+                    <option value="Sales">Sales</option>
+                    <option value="Operations">Operations</option>
+                </select>
+            </div>
+            
+            <div class="form-group">
+                <label for="position">Designation / Role</label>
+                <input type="text" id="position" name="position" required placeholder="e.g. Senior UI Designer">
+            </div>
+            
+            <div class="form-group">
+                <label for="salary">Base Salary (₹)</label>
+                <input type="number" step="0.01" id="salary" name="salary" required placeholder="60000.00">
+            </div>
+            
+            <div class="form-group">
+                <label for="join_date">Date of Joining</label>
+                <input type="date" id="join_date" name="join_date" required>
+            </div>
+
+            <div class="form-group">
+                <label for="role">User Role (Access Level)</label>
+                <select id="role" name="role" required>
+                    <option value="Employee" selected>Regular Employee</option>
+                    <option value="HR">HR Admin</option>
+                </select>
+        </div>
+
+        <h4 style="margin-bottom: 1rem; color: #10b981;"><i class="fa-solid fa-building-columns"></i> Bank Details (for Digital Payment)</h4>
+        <div class="form-grid" style="margin-bottom: 2rem;">
+            <div class="form-group">
+                <label for="bank_name">Bank Name</label>
+                <input type="text" id="bank_name" name="bank_name" placeholder="State Bank of India">
+            </div>
+            <div class="form-group">
+                <label for="account_no">Account Number</label>
+                <input type="text" id="account_no" name="account_no" placeholder="3245XXXXXXXXX">
+            </div>
+            <div class="form-group">
+                <label for="ifsc_code">IFSC Code</label>
+                <input type="text" id="ifsc_code" name="ifsc_code" placeholder="SBIN0001234">
+            </div>
+        </div>
+
+        <h4 style="margin-bottom: 1rem; color: var(--success);"><i class="fa-solid fa-key"></i> System Login Credentials</h4>
+        <div class="form-grid">
+            <div class="form-group">
+                <label for="username">Username (For Login)</label>
+                <input type="text" id="username" name="username" required placeholder="johndoe">
+            </div>
+            <div class="form-group">
+                <label>Default Password</label>
+                <p style="font-size: 0.9rem; color: var(--text-muted); margin-top: 0.5rem;">
+                    <i class="fa-solid fa-circle-info"></i> Password will be automatically set to the <strong>Phone Number</strong>.
+                </p>
+            </div>
+        </div>
+        
+        <div class="form-actions">
+            <a href="{{ url_for('employees.index') }}" class="btn-secondary">Cancel</a>
+            <button type="submit" class="btn-primary">Save Employee & Create Account</button>
+        </div>
+    </form>
+</div>
+{% endblock %}

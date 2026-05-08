@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}HRMS{% endblock %}</title>
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- DataTables CSS -->
+    <link rel="stylesheet" href="https://cdn.datatables.net/1.13.6/css/jquery.dataTables.min.css">
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    {% block extra_css %}{% endblock %}
+    <style>
+        :root {
+            --primary: #2563eb;
+            --primary-hover: #1d4ed8;
+            --bg-main: #f8fafc;
+            --panel-bg: #ffffff;
+            --panel-border: #e2e8f0;
+            --text-main: #1e293b;
+            --text-secondary: #64748b;
+            --success-bg: #dcfce7;
+            --success-text: #166534;
+            --danger-bg: #fee2e2;
+            --danger-text: #991b1b;
+            --warning-bg: #fef9c3;
+            --warning-text: #854d0e;
+            --shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
+        }
+        
+        .header-right {
+            display: flex;
+            align-items: center;
+            gap: 1.5rem;
+        }
+        .user-profile {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            padding-left: 1.5rem;
+            border-left: 1px solid var(--panel-border);
+        }
+        .user-info {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+        }
+        .user-name { font-weight: 600; font-size: 0.9rem; color: var(--text-main); line-height: 1.2; }
+        .user-role { font-size: 0.75rem; color: var(--text-secondary); }
+        .user-avatar { width: 36px; height: 36px; border-radius: 8px; background: #0f172a; color: white; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 0.9rem; }
+    </style>
+</head>
+<body class="{% if request.endpoint in ['auth.login', 'auth.forgot_password'] %}login-page{% else %}app-body{% endif %}">
+
+    {% if request.endpoint not in ['auth.login', 'auth.forgot_password'] %}
+    <div class="sidebar">
+        <div class="sidebar-header">
+            <h2><i class="fa-solid fa-layer-group" style="color: #2563eb;"></i> HRMS</h2>
+        </div>
+        <ul class="nav-links">
+            <li><a href="{{ url_for('dashboard') }}" class="{% if request.endpoint == 'dashboard' %}active{% endif %}"><i class="fa-solid fa-house"></i> Dashboard</a></li>
+            
+            {% if session.get('role') == 'HR' %}
+            <li><a href="{{ url_for('teams.index') }}" class="{% if request.endpoint and 'teams' in request.endpoint %}active{% endif %}"><i class="fa-solid fa-users"></i> Teams</a></li>
+            <li style="margin-top: 1rem; padding-left: 1rem; font-size: 0.75rem; font-weight: 600; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.05em;">Management</li>
+            <li><a href="{{ url_for('attendance.index') }}" class="{% if request.endpoint and 'attendance' in request.endpoint %}active{% endif %}"><i class="fa-solid fa-calendar-check"></i> Attendance</a></li>
+            <li><a href="{{ url_for('payroll.index') }}" class="{% if request.endpoint and 'payroll' in request.endpoint %}active{% endif %}"><i class="fa-solid fa-file-invoice-dollar"></i> Payroll</a></li>
+            {% endif %}
+
+            <li style="margin-top: 1rem; padding-left: 1rem; font-size: 0.75rem; font-weight: 600; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.05em;">Personal</li>
+            <li><a href="{{ url_for('leaves.index') }}" class="{% if request.endpoint and 'leaves' in request.endpoint %}active{% endif %}"><i class="fa-solid fa-clock"></i> Time off</a></li>
+            <li><a href="{{ url_for('expenses.index') }}" class="{% if request.endpoint and 'expenses' in request.endpoint %}active{% endif %}"><i class="fa-solid fa-receipt"></i> Expenses</a></li>
+        </ul>
+        <div class="sidebar-footer">
+            <a href="{{ url_for('auth.logout') }}" class="logout-btn"><i class="fa-solid fa-arrow-right-from-bracket"></i> Logout</a>
+        </div>
+    </div>
+    
+    <div class="main-content">
+        <header class="top-header">
+            <div class="header-title">
+                <h1>{% block header_title %}Overview{% endblock %}</h1>
+            </div>
+            <div class="header-right">
+                <div class="notification-wrapper" style="position: relative;">
+                    <button class="icon-btn" onclick="toggleNotifications()"><i class="fa-solid fa-bell"></i></button>
+                    <div id="notification-dropdown" class="dropdown-content glass-panel" style="display: none; position: absolute; right: 0; top: 100%; width: 300px; background: white; border: 1px solid var(--panel-border); border-radius: 8px; box-shadow: var(--shadow); z-index: 1001; padding: 1rem;">
+                        <h4 style="font-size: 0.85rem; margin-bottom: 0.8rem; border-bottom: 1px solid var(--panel-border); padding-bottom: 0.5rem; display: flex; justify-content: space-between;">
+                            Notifications
+                            <span style="font-size: 0.7rem; color: var(--primary);">{{ notifications | length }} New</span>
+                        </h4>
+                        <div class="notif-list" style="max-height: 300px; overflow-y: auto;">
+                            {% for notif in notifications %}
+                            <div style="padding: 0.8rem; border-bottom: 1px solid #f1f5f9; cursor: pointer;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='white'">
+                                <div style="font-weight: 600; font-size: 0.8rem; margin-bottom: 0.2rem;">{{ notif.title }}</div>
+                                <div style="font-size: 0.75rem; color: var(--text-secondary);">{{ notif.message }}</div>
+                                <div style="font-size: 0.65rem; color: #94a3b8; margin-top: 0.4rem;">{{ notif.timestamp }}</div>
+                            </div>
+                            {% else %}
+                            <p style="font-size: 0.75rem; color: var(--text-secondary); text-align: center; padding: 1rem 0;">No new notifications</p>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="user-profile">
+                    <div class="user-info">
+                        <span class="user-name">{{ session.get('username', 'User') | capitalize }}</span>
+                        <span class="user-role">{{ session.get('role', 'Member') }}</span>
+                    </div>
+                    <div class="user-avatar">{{ session.get('username', 'U')[0] | upper }}</div>
+                </div>
+                <a href="{{ url_for('auth.logout') }}" class="icon-btn" title="Logout"><i class="fa-solid fa-right-from-bracket"></i></a>
+            </div>
+        </header>
+
+        <div class="content-area">
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    {% for category, message in messages %}
+                        <div class="alert alert-{{ category }}">
+                            {{ message }}
+                        </div>
+                    {% endfor %}
+                {% endif %}
+            {% endwith %}
+            
+            {% block content %}{% endblock %}
+        </div>
+    </div>
+    {% else %}
+        {% block login_content %}{% endblock %}
+    {% endif %}
+
+    <!-- Scripts -->
+    <script src="https://code.jquery.com/jquery-3.7.0.min.js"></script>
+    <script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    {% block extra_js %}{% endblock %}
+    <script>
+        function toggleNotifications() {
+            const dropdown = document.getElementById('notification-dropdown');
+            dropdown.style.display = dropdown.style.display === 'none' ? 'block' : 'none';
+        }
+
+        // Close dropdowns when clicking outside
+        window.addEventListener('click', function(e) {
+            if (!e.target.closest('.notification-wrapper')) {
+                const dropdown = document.getElementById('notification-dropdown');
+                if (dropdown) dropdown.style.display = 'none';
+            }
+        });
+    </script>
+</body>
+</html>

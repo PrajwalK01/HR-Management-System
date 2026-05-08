@@ -1,0 +1,260 @@
+{% extends "layout.html" %}
+{% block title %}Payroll - HRMS{% endblock %}
+{% block header_title %}Payroll Management{% endblock %}
+
+{% block content %}
+<div class="content-header">
+    <div>
+        <h3 style="font-size: 1.5rem; font-weight: 700;">Payroll Administration</h3>
+        <p style="color: var(--text-secondary);">Manage, review, and process organizational salaries.</p>
+    </div>
+    <div style="display: flex; gap: 1rem;">
+        <a href="{{ url_for('payroll.reset_month') }}" class="btn-secondary" style="color: #ef4444; border-color: #fee2e2;" onclick="return confirm('Reset all payroll records for this month? This will change status back to Pending.')">
+            <i class="fa-solid fa-rotate-left"></i> Reset Month
+        </a>
+        <form action="{{ url_for('payroll.process') }}" method="POST" onsubmit="return confirmPayment()">
+            <button type="submit" id="processBtn" class="btn-primary" style="padding: 0.8rem 1.5rem; font-weight: 600;">
+                <i class="fa-solid fa-money-check-dollar"></i> Run Monthly Payroll
+            </button>
+        </form>
+    </div>
+</div>
+
+<!-- Summary Section -->
+<div class="dashboard-grid" style="margin-bottom: 2rem;">
+    <div class="stat-card glass-panel" style="border-left: 4px solid var(--accent-primary);">
+        <div class="stat-icon blue"><i class="fa-solid fa-receipt"></i></div>
+        <div class="stat-details">
+            <p>Total Net Payout</p>
+            {% set total_net = payroll | sum(attribute='net_salary') %}
+            <h3>₹{{ "{:,.0f}".format(total_net) }}</h3>
+        </div>
+    </div>
+    <div class="stat-card glass-panel" style="border-left: 4px solid #ef4444;">
+        <div class="stat-icon orange"><i class="fa-solid fa-percent"></i></div>
+        <div class="stat-details">
+            <p>Projected TDS (10%)</p>
+            {% set total_tax = payroll | sum(attribute='tax') %}
+            <h3>₹{{ "{:,.0f}".format(total_tax) }}</h3>
+        </div>
+    </div>
+    <div class="stat-card glass-panel" style="border-left: 4px solid #10b981;">
+        <div class="stat-icon green"><i class="fa-solid fa-users-gear"></i></div>
+        <div class="stat-details">
+            <p>Active Payroll</p>
+            <h3>{{ payroll | length }} <small style="font-size: 0.8rem; opacity: 0.6;">Staff</small></h3>
+        </div>
+    </div>
+</div>
+
+<!-- Digital Payment Overlay -->
+<div id="paymentOverlay" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.8); z-index:2000; flex-direction:column; align-items:center; justify-content:center; color:white; backdrop-filter: blur(8px);">
+    <div class="loader" style="width:70px; height:70px; border:6px solid rgba(255,255,255,0.1); border-top:6px solid #6366f1; border-radius:50%; animation: spin 1s linear infinite; margin-bottom:2rem;"></div>
+    <h2 style="color:white; margin-bottom:0.75rem; font-weight:700;">Initiating Digital Transfers...</h2>
+    <p style="opacity:0.8; font-size:1.1rem;">Communicating with secure payment gateway APIs.</p>
+</div>
+
+<div class="table-container glass-panel" style="padding: 1rem;">
+    <table class="custom-table" id="payrollTable">
+        <thead>
+            <tr>
+                <th>Employee Details</th>
+                <th>Base Salary (₹)</th>
+                <th>Deductions (Tax)</th>
+                <th>Net Payable</th>
+                <th>Status</th>
+                <th style="text-align: right;">Action</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for item in payroll %}
+            <tr>
+                <td>
+                    <div style="display: flex; align-items: center; gap: 1rem;">
+                        <div class="avatar-small" style="background: var(--accent-primary); color: white;">{{ item.name[0] }}</div>
+                        <div>
+                            <div style="font-weight: 600; color: var(--text-primary);">{{ item.name }}</div>
+                            <div style="font-size: 0.75rem; color: var(--text-secondary);">{{ item.position }}</div>
+                        </div>
+                    </div>
+                </td>
+                <td>
+                    <form action="{{ url_for('payroll.update_salary') }}" method="POST" style="display: flex; gap: 0.5rem; align-items: center;">
+                        <input type="hidden" name="emp_id" value="{{ item.id }}">
+                        <input type="number" name="salary" value="{{ item.salary }}" step="0.01" style="width: 100px; padding: 0.35rem; border: 1px solid var(--panel-border); border-radius: 6px; font-size: 0.85rem; font-weight: 600;">
+                        <button type="submit" class="icon-btn" title="Update" style="color: var(--accent-primary);"><i class="fa-solid fa-circle-check"></i></button>
+                    </form>
+                </td>
+                <td style="color: #ef4444; font-weight: 500;">-₹{{ "{:,.2f}".format(item.tax) }}</td>
+                <td style="font-weight: 700; color: #10b981; font-size: 1.05rem;">₹{{ "{:,.2f}".format(item.net_salary) }}</td>
+                <td>
+                    <span class="badge {% if item.payment_status == 'Paid' %}badge-active{% else %}badge-warning{% endif %}" style="padding: 0.4rem 0.8rem;">
+                        <i class="fa-solid {% if item.payment_status == 'Paid' %}fa-check-circle{% else %}fa-clock{% endif %}"></i> {{ item.payment_status }}
+                    </span>
+                </td>
+                <td style="text-align: right;">
+                    <div style="display: flex; gap: 0.5rem; justify-content: flex-end;">
+                        <button class="icon-btn" title="View Payslip" style="background: #f1f5f9;"
+                            onclick="showPayslip('{{ item.name }}', '{{ item.position }}', '{{ item.salary }}', '{{ item.tax }}', '{{ item.net_salary }}')">
+                            <i class="fa-solid fa-file-invoice"></i>
+                        </button>
+                        <button class="icon-btn" title="Bank Details" style="background: #ecfdf5; color: #10b981;"
+                            onclick="showBankDetails('{{ item.id }}', '{{ item.name }}', '{{ item.bank_name }}', '{{ item.account_no }}', '{{ item.ifsc_code }}')">
+                            <i class="fa-solid fa-building-columns"></i>
+                        </button>
+                    </div>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<!-- Bank Details Modal -->
+<div id="bankModal" class="modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.5); align-items:center; justify-content:center; z-index:1000; backdrop-filter: blur(4px);">
+    <div class="modal-content glass-panel" style="background:white; padding:2rem; border-radius:16px; width:450px; border: none; box-shadow: var(--shadow-lg);">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
+            <h3 style="margin:0;"><i class="fa-solid fa-vault" style="color: #10b981;"></i> Bank Account Info</h3>
+            <div style="display: flex; gap: 0.5rem;">
+                <button class="icon-btn" id="editBankBtn" title="Edit Details" style="color: var(--accent-primary);"><i class="fa-solid fa-pen-to-square"></i></button>
+                <button class="icon-btn" onclick="document.getElementById('bankModal').style.display='none'"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+        </div>
+        
+        <div id="bankViewMode">
+            <div style="background: #f8fafc; padding: 1.5rem; border-radius: 12px; border: 1px solid #e2e8f0;">
+                <div style="margin-bottom: 1.25rem;">
+                    <label style="font-size: 0.7rem; text-transform: uppercase; color: var(--text-secondary); font-weight: 700; letter-spacing: 0.5px;">Account Holder</label>
+                    <p id="b_name" style="font-weight: 600; margin-top: 0.25rem; font-size: 1.1rem;"></p>
+                </div>
+                <div style="margin-bottom: 1.25rem;">
+                    <label style="font-size: 0.7rem; text-transform: uppercase; color: var(--text-secondary); font-weight: 700; letter-spacing: 0.5px;">Bank Name</label>
+                    <p id="b_bank" style="font-weight: 600; margin-top: 0.25rem;"></p>
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                    <div>
+                        <label style="font-size: 0.7rem; text-transform: uppercase; color: var(--text-secondary); font-weight: 700; letter-spacing: 0.5px;">Account No</label>
+                        <p id="b_acc" style="font-weight: 600; margin-top: 0.25rem; font-family: monospace;"></p>
+                    </div>
+                    <div>
+                        <label style="font-size: 0.7rem; text-transform: uppercase; color: var(--text-secondary); font-weight: 700; letter-spacing: 0.5px;">IFSC Code</label>
+                        <p id="b_ifsc" style="font-weight: 600; margin-top: 0.25rem; font-family: monospace; color: var(--accent-primary);"></p>
+                    </div>
+                </div>
+            </div>
+            <button class="btn-primary" style="width:100%; margin-top: 1.5rem;" onclick="document.getElementById('bankModal').style.display='none'">Done</button>
+        </div>
+
+        <form id="bankEditMode" style="display: none;" action="{{ url_for('payroll.update_bank_details') }}" method="POST">
+            <input type="hidden" name="emp_id" id="edit_emp_id">
+            <div style="background: #f8fafc; padding: 1.5rem; border-radius: 12px; border: 1px solid #e2e8f0;">
+                <div class="form-group" style="margin-bottom: 1rem;">
+                    <label style="font-size: 0.75rem; font-weight: 600;">Bank Name</label>
+                    <input type="text" name="bank_name" id="in_bank" class="form-control" style="width:100%; padding: 0.5rem; border-radius: 6px; border: 1px solid #cbd5e1;">
+                </div>
+                <div class="form-group" style="margin-bottom: 1rem;">
+                    <label style="font-size: 0.75rem; font-weight: 600;">Account Number</label>
+                    <input type="text" name="account_no" id="in_acc" class="form-control" style="width:100%; padding: 0.5rem; border-radius: 6px; border: 1px solid #cbd5e1;">
+                </div>
+                <div class="form-group">
+                    <label style="font-size: 0.75rem; font-weight: 600;">IFSC Code</label>
+                    <input type="text" name="ifsc_code" id="in_ifsc" class="form-control" style="width:100%; padding: 0.5rem; border-radius: 6px; border: 1px solid #cbd5e1;">
+                </div>
+            </div>
+            <div style="display: flex; gap: 0.5rem; margin-top: 1.5rem;">
+                <button type="submit" class="btn-primary" style="flex: 2;">Save Changes</button>
+                <button type="button" class="btn-secondary" style="flex: 1;" onclick="toggleBankEdit(false)">Cancel</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Payslip Modal (Keep existing but polish) -->
+<div id="payslipModal" class="modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.5); align-items:center; justify-content:center; z-index:1000; backdrop-filter: blur(4px);">
+    <div class="modal-content glass-panel" style="background:white; padding:2.5rem; border-radius:16px; width:550px; position:relative; box-shadow: var(--shadow-lg);">
+        <div style="text-align:center; border-bottom:2px dashed var(--panel-border); padding-bottom:1.5rem; margin-bottom:1.5rem;">
+            <h2 style="margin:0; letter-spacing: 2px;">PAYMENT ADVICE</h2>
+            <p style="color:var(--text-secondary); margin:0.5rem 0 0 0; font-size: 0.85rem;">OFFICIAL SYSTEM GENERATED DOCUMENT</p>
+        </div>
+        
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:1.5rem; margin-bottom:2rem;">
+            <div>
+                <label style="font-size:0.7rem; color:var(--text-secondary); text-transform:uppercase; font-weight: 700;">Employee Name</label>
+                <p id="p_name" style="font-weight:700; margin:0.25rem 0 0 0; font-size: 1.1rem;"></p>
+            </div>
+            <div>
+                <label style="font-size:0.7rem; color:var(--text-secondary); text-transform:uppercase; font-weight: 700;">Designation</label>
+                <p id="p_pos" style="font-weight:700; margin:0.25rem 0 0 0;"></p>
+            </div>
+        </div>
+
+        <div style="background:#f1f5f9; padding:1.5rem; border-radius:12px; margin-bottom:2rem;">
+            <div style="display:flex; justify-content:space-between; margin-bottom:0.75rem;">
+                <span style="font-weight: 500;">Earnings (Basic)</span>
+                <span id="p_basic" style="font-weight:600;"></span>
+            </div>
+            <div style="display:flex; justify-content:space-between; margin-bottom:0.75rem; color:#ef4444;">
+                <span style="font-weight: 500;">Deductions (TDS)</span>
+                <span id="p_tax"></span>
+            </div>
+            <div style="display:flex; justify-content:space-between; margin-top:1.5rem; padding-top:1rem; border-top:2px solid #e2e8f0; font-weight:800; font-size:1.25rem; color:#10b981;">
+                <span>Net Credited</span>
+                <span id="p_net"></span>
+            </div>
+        </div>
+
+        <div style="display:flex; gap:1rem;">
+            <button class="btn-primary" style="flex:1;" onclick="window.print()"><i class="fa-solid fa-print"></i> Print</button>
+            <button class="btn-secondary" style="flex:1;" onclick="document.getElementById('payslipModal').style.display='none'">Dismiss</button>
+        </div>
+    </div>
+</div>
+
+<style>
+@keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+.custom-table th { text-transform: uppercase; letter-spacing: 1px; font-size: 0.7rem !important; }
+</style>
+
+<script>
+function confirmPayment() {
+    if (confirm('Are you sure you want to process payroll and initiate digital payments for all employees?')) {
+        document.getElementById('paymentOverlay').style.display = 'flex';
+        return true;
+    }
+    return false;
+}
+
+function showPayslip(name, pos, basic, tax, net) {
+    document.getElementById('p_name').innerText = name;
+    document.getElementById('p_pos').innerText = pos;
+    document.getElementById('p_basic').innerText = '₹' + parseFloat(basic).toLocaleString();
+    document.getElementById('p_tax').innerText = '-₹' + parseFloat(tax).toLocaleString();
+    document.getElementById('p_net').innerText = '₹' + parseFloat(net).toLocaleString();
+    document.getElementById('payslipModal').style.display = 'flex';
+}
+
+function showBankDetails(id, name, bank, acc, ifsc) {
+    document.getElementById('edit_emp_id').value = id;
+    document.getElementById('b_name').innerText = name;
+    document.getElementById('b_bank').innerText = bank || 'Not Set';
+    document.getElementById('b_acc').innerText = acc || 'Not Set';
+    document.getElementById('b_ifsc').innerText = ifsc || 'Not Set';
+    
+    // Fill inputs for edit mode
+    document.getElementById('in_bank').value = bank || '';
+    document.getElementById('in_acc').value = acc || '';
+    document.getElementById('in_ifsc').value = ifsc || '';
+    
+    toggleBankEdit(false);
+    document.getElementById('bankModal').style.display = 'flex';
+}
+
+function toggleBankEdit(editMode) {
+    document.getElementById('bankViewMode').style.display = editMode ? 'none' : 'block';
+    document.getElementById('bankEditMode').style.display = editMode ? 'block' : 'none';
+    document.getElementById('editBankBtn').style.display = editMode ? 'none' : 'block';
+}
+
+document.getElementById('editBankBtn').onclick = () => toggleBankEdit(true);
+</script>
+{% endblock %}

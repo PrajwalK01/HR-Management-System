@@ -1,0 +1,74 @@
+{% extends "layout.html" %}
+
+{% block title %}Employee Directory - HRMS{% endblock %}
+{% block header_title %}Employee{% endblock %}
+
+{% block content %}
+<div class="content-header" style="background: white; padding: 1rem; border-radius: 8px; border: 1px solid var(--panel-border); margin-bottom: 1.5rem;">
+    <div style="display: flex; gap: 1rem;">
+        <button class="btn-secondary" style="background: #f1f5f9; border: none;">Employee list</button>
+        <button class="btn-secondary" style="border: none;">Directory</button>
+        <button class="btn-secondary" style="border: none;">ORG Chart</button>
+    </div>
+    <div style="display: flex; gap: 1rem;">
+        <a href="{{ url_for('employees.add') }}" class="btn-primary">Add new</a>
+        <button class="btn-secondary">Export CSV</button>
+    </div>
+</div>
+
+<div class="table-container">
+    <table id="employeesTable" class="custom-table">
+        <thead>
+            <tr>
+                <th><input type="checkbox"></th>
+                <th>Name of employee</th>
+                <th>Employee ID</th>
+                <th>Job title</th>
+                <th>Department</th>
+                <th>Join date</th>
+                <th>Status</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for emp in employees %}
+            <tr>
+                <td><input type="checkbox"></td>
+                <td>
+                    <div class="user-cell">
+                        <div class="avatar-small">{{ emp.name[0] | upper }}</div>
+                        <div class="user-cell-info">
+                            <span>{{ emp.name }}</span>
+                            <small>{{ emp.email }}</small>
+                        </div>
+                    </div>
+                </td>
+                <td style="font-weight: 500; text-decoration: underline;">#{{ emp.id | upper }}</td>
+                <td>{{ emp.position }}</td>
+                <td>{{ emp.department }} Team</td>
+                <td>{{ emp.join_date }}</td>
+                <td><span class="badge badge-active">Active</span></td>
+                <td>
+                    <button class="icon-btn"><i class="fa-solid fa-ellipsis-vertical"></i></button>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    $(document).ready(function() {
+        $('#employeesTable').DataTable({
+            "pageLength": 10,
+            "dom": '<"top"f>rt<"bottom"p><"clear">',
+            "language": {
+                "search": "",
+                "searchPlaceholder": "Search..."
+            }
+        });
+    });
+</script>
+{% endblock %}

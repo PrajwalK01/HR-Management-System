@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+venv/
+env/
+.env
+
+# Firebase & Secrets (CRITICAL)
+firebase_key.json
+*.json
+
+# LaTeX
+*.aux
+*.log
+*.out
+*.toc
+*.pdf
+*.gz
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Project Specific
+.qodo/

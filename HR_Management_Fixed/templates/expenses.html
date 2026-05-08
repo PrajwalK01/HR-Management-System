@@ -1,0 +1,139 @@
+{% extends "layout.html" %}
+{% block title %}Expenses - HRMS{% endblock %}
+{% block header_title %}Expense Management{% endblock %}
+
+{% block content %}
+<div class="content-header">
+    <div>
+        <h3>{% if session.get('role') == 'HR' %}Organizational Expenses{% else %}My Expense Claims{% endif %}</h3>
+        <p style="color: var(--text-secondary);">Track, review, and manage reimbursement requests.</p>
+    </div>
+    <button class="btn-primary" onclick="document.getElementById('expenseModal').style.display='flex'">
+        <i class="fa-solid fa-plus-circle"></i> New Expense Claim
+    </button>
+</div>
+
+<!-- Summary Stats (Calculated in Template for Simplicity) -->
+<div class="dashboard-grid" style="margin-bottom: 2rem;">
+    <div class="stat-card glass-panel" style="border-left: 4px solid var(--accent-primary);">
+        <div class="stat-icon blue"><i class="fa-solid fa-wallet"></i></div>
+        <div class="stat-details">
+            <p>Total Claims</p>
+            <h3>{{ expenses | length }}</h3>
+        </div>
+    </div>
+    <div class="stat-card glass-panel" style="border-left: 4px solid #10b981;">
+        <div class="stat-icon green"><i class="fa-solid fa-indian-rupee-sign"></i></div>
+        <div class="stat-details">
+            <p>Total Amount</p>
+            {% set total_amt = expenses | sum(attribute='amount') %}
+            <h3>₹{{ "{:,.0f}".format(total_amt) }}</h3>
+        </div>
+    </div>
+    <div class="stat-card glass-panel" style="border-left: 4px solid #f59e0b;">
+        <div class="stat-icon orange"><i class="fa-solid fa-spinner"></i></div>
+        <div class="stat-details">
+            <p>Pending Review</p>
+            {% set pending_count = expenses | selectattr('status', 'equalto', 'Pending') | list | length %}
+            <h3>{{ pending_count }}</h3>
+        </div>
+    </div>
+</div>
+
+<div class="table-container glass-panel" style="padding: 1rem;">
+    <table class="custom-table">
+        <thead>
+            <tr>
+                <th>Reference ID</th>
+                {% if session.get('role') == 'HR' %}
+                <th>Employee</th>
+                {% endif %}
+                <th>Category</th>
+                <th>Amount</th>
+                <th>Date</th>
+                <th>Status</th>
+                <th style="text-align: right;">Action</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for exp in expenses %}
+            <tr>
+                <td style="font-family: monospace; font-weight: 600; color: var(--text-secondary);">EXP-{{ exp.id[:6] | upper }}</td>
+                {% if session.get('role') == 'HR' %}
+                <td>
+                    <div style="font-weight: 600;">{{ exp.username or 'Unknown' }}</div>
+                    <div style="font-size: 0.7rem; color: var(--text-secondary);">ID: {{ exp.user_id }}</div>
+                </td>
+                {% endif %}
+                <td>
+                    <span style="display: flex; align-items: center; gap: 0.5rem;">
+                        <i class="fa-solid {% if exp.category == 'Travel' %}fa-plane{% elif exp.category == 'Equipment' %}fa-laptop{% else %}fa-tag{% endif %}" style="color: var(--accent-primary);"></i>
+                        {{ exp.category }}
+                    </span>
+                </td>
+                <td style="font-weight: 700; color: var(--text-primary);">₹{{ "{:,.2f}".format(exp.amount) }}</td>
+                <td>{{ exp.date }}</td>
+                <td>
+                    <span class="badge {% if exp.status == 'Pending' %}badge-warning{% elif exp.status == 'Rejected' %}badge-danger{% else %}badge-active{% endif %}" style="padding: 0.4rem 0.8rem;">
+                        {{ exp.status }}
+                    </span>
+                </td>
+                <td style="text-align: right;">
+                    {% if session.get('role') == 'HR' and exp.status == 'Pending' %}
+                    <div style="display: flex; gap: 0.5rem; justify-content: flex-end;">
+                        <a href="{{ url_for('expenses.approve', expense_id=exp.id) }}" class="icon-btn" title="Approve" style="background: #ecfdf5; color: #10b981;">
+                            <i class="fa-solid fa-check"></i>
+                        </a>
+                        <a href="{{ url_for('expenses.reject', expense_id=exp.id) }}" class="icon-btn" title="Reject" style="background: #fef2f2; color: #ef4444;">
+                            <i class="fa-solid fa-xmark"></i>
+                        </a>
+                    </div>
+                    {% elif exp.status != 'Pending' %}
+                    <span style="font-size: 0.75rem; color: var(--text-secondary); font-style: italic;">Processed</span>
+                    {% else %}
+                    <span style="font-size: 0.75rem; color: var(--text-secondary);">Reviewing...</span>
+                    {% endif %}
+                </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="7" style="text-align: center; padding: 3rem !important; color: var(--text-secondary);">No expense claims found.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<div id="expenseModal" class="modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.5); align-items:center; justify-content:center; z-index:1000; backdrop-filter: blur(4px);">
+    <div class="modal-content glass-panel" style="background:white; padding:2.5rem; border-radius:16px; width:450px; box-shadow: var(--shadow-lg);">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
+            <h3 style="margin:0;"><i class="fa-solid fa-file-invoice-dollar" style="color: var(--accent-primary);"></i> Submit New Claim</h3>
+            <button class="icon-btn" onclick="document.getElementById('expenseModal').style.display='none'"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        
+        <form method="POST" action="{{ url_for('expenses.add') }}">
+            <div class="form-group" style="margin-bottom: 1.5rem;">
+                <label style="display:block; margin-bottom:0.5rem; font-weight:600; font-size:0.9rem;">Category</label>
+                <select name="category" class="form-control" style="width:100%; padding:0.8rem; border-radius:8px; border: 1px solid #e2e8f0;">
+                    <option>Travel</option>
+                    <option>Equipment</option>
+                    <option>Office Supplies</option>
+                    <option>Meals</option>
+                    <option>Other</option>
+                </select>
+            </div>
+            <div class="form-group" style="margin-bottom: 1.5rem;">
+                <label style="display:block; margin-bottom:0.5rem; font-weight:600; font-size:0.9rem;">Amount (₹)</label>
+                <input type="number" step="0.01" name="amount" class="form-control" style="width:100%; padding:0.8rem; border-radius:8px; border: 1px solid #e2e8f0;" required placeholder="0.00">
+            </div>
+            <div class="form-group" style="margin-bottom: 2rem;">
+                <label style="display:block; margin-bottom:0.5rem; font-weight:600; font-size:0.9rem;">Date of Expense</label>
+                <input type="date" name="date" class="form-control" style="width:100%; padding:0.8rem; border-radius:8px; border: 1px solid #e2e8f0;" required>
+            </div>
+            
+            <div style="display: flex; gap: 1rem;">
+                <button type="submit" class="btn-primary" style="flex:2;">Submit Claim</button>
+                <button type="button" class="btn-secondary" style="flex:1;" onclick="document.getElementById('expenseModal').style.display='none'">Cancel</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
